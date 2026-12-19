@@ -1,442 +1,231 @@
-/* assets/js/app.js
-   Global app logic for ALL pages:
-   - Theme (dark mode)
-   - Mobile menu drawer
-   - Search panel (redirect to products.html?q=...)
-   - Profile dropdown + demo auth state (localStorage)
-   - Cart drawer + persistent cart (localStorage)
-*/
-
+/* Global behaviour for every page: theme, dialogs, search, bag, account state, smooth scroll. */
 (function () {
-  // ---------------------------
-  // Helpers
-  // ---------------------------
-  const $ = (id) => document.getElementById(id);
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const { icon, footer } = window.FM_UI;
+  const all = window.FM_PRODUCTS || [];
+  const byId = (id) => all.find((p) => p.id === id);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function safeJSONParse(value, fallback) {
-    try { return JSON.parse(value); } catch { return fallback; }
-  }
-
-  function formatMoney(n) {
-    return `$${Number(n || 0).toFixed(2)}`;
-  }
-
-  // ---------------------------
-  // AUTH (SINGLE SOURCE OF TRUTH)
-  // auth.js should set: fm_user + fm_token
-  // ---------------------------
-  const AUTH = {
-    getUser() {
-      return safeJSONParse(localStorage.getItem('fm_user'), null);
-    },
-    isLoggedIn() {
-      return !!localStorage.getItem('fm_token') && !!localStorage.getItem('fm_user');
-    },
-    logout() {
-      localStorage.removeItem('fm_user');
-      localStorage.removeItem('fm_token');
-      window.dispatchEvent(new Event('fm:auth-changed'));
-    },
-    require(redirectTo) {
-      if (this.isLoggedIn()) return true;
-      const r = redirectTo || window.location.pathname.split('/').pop() || 'index.html';
-      window.location.href = `auth.html?redirect=${encodeURIComponent(r)}`;
-      return false;
-    }
+  // Storage can be blocked (private mode), so every access is guarded
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { this.raw(k, JSON.stringify(v)); },
+    raw(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} }
   };
-  window.FM_AUTH = AUTH;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n) => '\u20B9' + Number(n || 0).toLocaleString('en-IN');
 
-  // ---------------------------
-  // THEME (Dark mode)
-  // ---------------------------
-  const root = document.documentElement;
-  const btnTheme = $('btnTheme');
-  const btnThemeMobile = $('btnThemeMobile');
-  const iconTheme = $('iconTheme');
+  document.body.insertAdjacentHTML('beforeend', footer);
 
-  function setTheme(mode) {
-    if (mode === 'dark') {
-      root.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-      if (iconTheme) iconTheme.className = 'bx bx-sun text-2xl';
-    } else {
-      root.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-      if (iconTheme) iconTheme.className = 'bx bx-moon text-2xl';
-    }
+  // Smooth scroll
+  const lenis = !still && window.Lenis ? new window.Lenis({ autoRaf: true, lerp: 0.11, anchors: { offset: -80 } }) : null;
+
+  // Header: hides going down, returns going up, clear over the hero
+  const head = $('#head');
+  const hero = $('.hero');
+  let last = 0;
+  function onScroll() {
+    const y = scrollY;
+    head.classList.toggle('over', !!hero && y < hero.offsetHeight - 80);
+    if (Math.abs(y - last) > 6) { head.classList.toggle('up', y > last && y > 200); last = y; }
   }
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 
-  // Prefer saved theme; fallback to system preference; then light
-  (function initTheme() {
-    const saved = localStorage.getItem('theme');
-    if (saved) return setTheme(saved);
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    setTheme(prefersDark ? 'dark' : 'light');
-  })();
+  // Theme
+  $$('[data-theme],[data-theme-text]').forEach((b) => b.addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    store.raw('theme', dark ? 'dark' : 'light');
+    $('[data-theme]').innerHTML = icon(dark ? 'sun' : 'moon');
+  }));
 
-  function toggleTheme() {
-    const isDark = root.classList.contains('dark');
-    setTheme(isDark ? 'light' : 'dark');
+  // Dialogs
+  function open(id) {
+    const d = document.getElementById(id);
+    if (!d || d.open) return;
+    $$('dialog[open]').forEach((x) => x.close());
+    d.showModal();
+    lenis?.stop();
+    document.documentElement.style.overflow = 'hidden';
   }
-
-  btnTheme?.addEventListener('click', toggleTheme);
-  btnThemeMobile?.addEventListener('click', toggleTheme);
-
-  // ---------------------------
-  // MOBILE MENU
-  // ---------------------------
-  const btnMobileMenu = $('btnMobileMenu');
-  const btnMobileClose = $('btnMobileClose');
-  const mobileMenuBackdrop = $('mobileMenuBackdrop');
-  const mobileMenu = $('mobileMenu');
-
-  function lockScroll(lock) {
-    document.body.style.overflow = lock ? 'hidden' : '';
-  }
-
-  function openMobileMenu() {
-    if (!mobileMenu || !mobileMenuBackdrop) return;
-
-    lockScroll(true);
-    mobileMenuBackdrop.classList.remove('hidden');
-
-    // IMPORTANT: remove tailwind translate class
-    mobileMenu.classList.remove('-translate-x-full');
-    mobileMenu.classList.add('drawer-open');
-    mobileMenu.style.transform = 'translateX(0)';
-  }
-
-  function closeMobileMenu() {
-    if (!mobileMenu || !mobileMenuBackdrop) return;
-
-    lockScroll(false);
-    mobileMenuBackdrop.classList.add('hidden');
-
-    mobileMenu.classList.remove('drawer-open');
-    mobileMenu.classList.add('-translate-x-full');
-    mobileMenu.style.transform = 'translateX(-100%)';
-  }
-
-  btnMobileMenu?.addEventListener('click', openMobileMenu);
-  btnMobileClose?.addEventListener('click', closeMobileMenu);
-  mobileMenuBackdrop?.addEventListener('click', closeMobileMenu);
-  mobileMenu?.querySelectorAll('a')?.forEach(a => a.addEventListener('click', closeMobileMenu));
-
-  // ---------------------------
-  // SEARCH PANEL (redirect to products)
-  // NOTE: works ONLY if page has searchPanel HTML ids
-  // ---------------------------
-  const btnSearch = $('btnSearch');
-  const searchPanel = $('searchPanel');
-  const btnSearchClose = $('btnSearchClose');
-  const btnSearchGo = $('btnSearchGo');
-  const searchInput = $('searchInput');
-
-  function openSearch() {
-    if (!searchPanel) return;
-    searchPanel.classList.remove('hidden');
-    setTimeout(() => searchInput?.focus(), 60);
-  }
-
-  function closeSearch() {
-    searchPanel?.classList.add('hidden');
-  }
-
-  function goSearch() {
-    const q = (searchInput?.value || '').trim();
-    const url = q ? `products.html?q=${encodeURIComponent(q)}` : 'products.html';
-    window.location.href = url;
-  }
-
-  btnSearch?.addEventListener('click', () => {
-    if (!searchPanel) return;
-    const isHidden = searchPanel.classList.contains('hidden');
-    if (isHidden) openSearch(); else closeSearch();
-  });
-
-  btnSearchClose?.addEventListener('click', closeSearch);
-  btnSearchGo?.addEventListener('click', goSearch);
-
-  searchInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') goSearch();
-    if (e.key === 'Escape') closeSearch();
-  });
-
-  // ---------------------------
-  // PROFILE DROPDOWN (auth aware)
-  // ---------------------------
-  const btnProfile = $('btnProfile');
-  const profileMenu = $('profileMenu');
-  const btnLogout = $('btnLogout');
-
-  const profileHello = $('profileHello');
-  const profileSub = $('profileSub');
-  const profilePrimaryLink = $('profilePrimaryLink');
-  const profileOrdersLink = $('profileOrdersLink');
-  const mobileAuthLink = $('mobileAuthLink');
-
-  function renderProfileUI() {
-    if (!profileHello || !profileSub || !profilePrimaryLink) return;
-
-    if (AUTH.isLoggedIn()) {
-      const user = AUTH.getUser() || { name: 'User', email: '' };
-      profileHello.textContent = `Hi, ${user.name} 👋`;
-      profileSub.textContent = user.email ? user.email : 'Signed in';
-
-      profilePrimaryLink.textContent = 'My Account (Demo)';
-      profilePrimaryLink.href = 'products.html';
-
-      profileOrdersLink?.classList.remove('hidden');
-      btnLogout?.classList.remove('hidden');
-
-      if (mobileAuthLink) {
-        mobileAuthLink.textContent = 'My Account (Demo)';
-        mobileAuthLink.href = 'products.html';
-      }
-    } else {
-      profileHello.textContent = 'Welcome 👋';
-      profileSub.textContent = 'Sign in to track orders';
-
-      profilePrimaryLink.textContent = 'Login / Register';
-      profilePrimaryLink.href = 'auth.html';
-
-      profileOrdersLink?.classList.add('hidden');
-      btnLogout?.classList.add('hidden');
-
-      if (mobileAuthLink) {
-        mobileAuthLink.textContent = 'Login / Register';
-        mobileAuthLink.href = 'auth.html';
-      }
-    }
-  }
-
-  renderProfileUI();
-  window.addEventListener('fm:auth-changed', renderProfileUI);
-
-  btnProfile?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    profileMenu?.classList.toggle('hidden');
-    // close search if open (nicer UX)
-    closeSearch();
-  });
-
-  // Close profile menu if clicking outside
+  document.addEventListener('close', () => {
+    if (!$('dialog[open]')) { lenis?.start(); document.documentElement.style.overflow = ''; }
+  }, true);
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#btnProfile') && !e.target.closest('#profileMenu')) {
-      profileMenu?.classList.add('hidden');
+    const d = e.target.closest('dialog');
+    if (d && (e.target === d || e.target.closest('[data-close]'))) d.close();
+    const b = e.target.closest('[data-open]');
+    if (!b) return;
+    if (b.dataset.open === 'bag') renderBag();
+    if (b.dataset.open === 'search') renderSearch();
+    open(b.dataset.open);
+  });
+
+  let tt;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(tt);
+    tt = setTimeout(() => t.classList.remove('on'), 3600);
+  }
+
+  // Product card, shared by home, shop and product pages
+  const sexes = { men: 'Men', women: 'Women', unisex: 'Unisex' };
+  function card(p, i = 0) {
+    return `<article class="card" data-r style="--tone:${p.tone};--i:${i % 4}">
+      <div class="relative overflow-hidden">
+        <a class="tile" href="product.html?id=${p.id}" data-go aria-label="${esc(p.title)}"><img src="${p.img}" alt="" loading="lazy" decoding="async"></a>
+        ${p.was ? `<span class="off">${Math.round((1 - p.price / p.was) * 100)}% off</span>` : ''}
+        <div class="quick" role="group" aria-label="Add ${esc(p.title)} to bag">${p.sizes.map((s) => `<button data-add="${p.id}" data-size="${s}" aria-label="Add size ${s}">${s === 'One size' ? 'Add to bag' : s.replace('UK ', '')}</button>`).join('')}</div>
+      </div>
+      <div class="flex flex-wrap justify-between gap-x-4 pt-3">
+        <h3 class="font-semibold leading-snug"><a href="product.html?id=${p.id}" data-go>${esc(p.title)}</a></h3>
+        <p class="font-medium">${p.was ? `<s class="soft font-normal mr-2">${money(p.was)}</s>` : ''}${money(p.price)}</p>
+      </div>
+      <p class="soft text-sm">${sexes[p.gender]}</p>
+    </article>`;
+  }
+  document.addEventListener('click', (e) => {
+    // The clicked garment morphs into the product page image where the browser supports it
+    const go = e.target.closest('[data-go]');
+    const im = go && ($('.tile img', go.closest('.card') || go) || $('img', go));
+    if (im) {
+      $$('img').forEach((x) => { if (x.style.viewTransitionName) x.style.viewTransitionName = ''; });
+      im.style.viewTransitionName = 'garment';
     }
+    const add = e.target.closest('[data-add]');
+    if (add) window.FM_CART.add(add.dataset.add, add.dataset.size);
   });
 
-  btnLogout?.addEventListener('click', () => {
-    AUTH.logout();
-    profileMenu?.classList.add('hidden');
-    alert('Logged out ✅');
+  // Reveal on scroll
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -6% 0px' });
+  const reveal = (r = document) => $$('[data-r]:not(.in)', r).forEach((x) => io.observe(x));
+
+  // Search
+  const sIn = $('#searchInput');
+  function find(q) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return all.filter((p) => {
+      const h = [p.title, p.category, p.colour, p.cloth, ...p.styles].join(' ').toLowerCase();
+      return w.every((x) => h.includes(x));
+    });
+  }
+  function renderSearch() {
+    const q = sIn.value.trim();
+    const r = (q ? find(q) : [...all].sort((a, b) => b.popular - a.popular)).slice(0, 6);
+    $('#searchOut').innerHTML = r.length
+      ? r.map((p) => `<a href="product.html?id=${p.id}" data-go class="card" style="--tone:${p.tone}"><span class="tile"><img src="${p.img}" alt=""></span><span class="block pt-2 font-medium leading-snug">${esc(p.title)}</span><span class="soft">${money(p.price)}</span></a>`).join('')
+      : `<p class="col-span-full soft">Nothing matches "${esc(q)}". Try a colour or a cloth, like green or linen.</p>`;
+  }
+  sIn.addEventListener('input', renderSearch);
+  $('#searchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = sIn.value.trim();
+    location.href = 'products.html' + (q ? '?q=' + encodeURIComponent(q) : '');
   });
 
-  // ---------------------------
-  // CART (persist across pages)
-  // Stored as: fm_cart = [{id,title,price,img,qty}]
-  // ---------------------------
-  const btnCart = $('btnCart');
-  const btnCartClose = $('btnCartClose');
-  const cartBackdrop = $('cartBackdrop');
-  const cartDrawer = $('cartDrawer');
-  const cartBadge = $('cartBadge');
+  // Account (demo only: kept in this browser)
+  const AUTH = window.FM_AUTH = {
+    getUser: () => store.get('fm_user', null),
+    isLoggedIn() { try { return !!localStorage.getItem('fm_token') && !!this.getUser(); } catch { return false; } },
+    login(user) { store.set('fm_user', user); store.raw('fm_token', 'demo_' + Date.now().toString(36)); },
+    logout() { store.del('fm_user'); store.del('fm_token'); },
+    orders: () => store.get('fm_orders', []),
+    saveOrders: (o) => store.set('fm_orders', o)
+  };
 
-  const cartEmpty = $('cartEmpty');
-  const cartItemsEl = $('cartItems');
-  const cartSubtotalEl = $('cartSubtotal');
-  const btnCheckout = $('btnCheckout');
+  // Bag: stored as [{ id, size, qty }], prices always read from the catalogue
+  const FREE = 999, SHIP = 79;
+  const getCart = () => {
+    const c = store.get('fm_bag', []);
+    return Array.isArray(c) ? c.filter((x) => byId(x.id) && x.qty > 0) : [];
+  };
+  const subtotal = (c) => c.reduce((s, x) => s + byId(x.id).price * x.qty, 0);
+  function setCart(c) { store.set('fm_bag', c); renderBag(); }
 
-  function getCart() {
-    const parsed = safeJSONParse(localStorage.getItem('fm_cart'), []);
-    return Array.isArray(parsed) ? parsed : [];
-  }
+  window.FM_CART = {
+    get: getCart,
+    add(id, size, quiet) {
+      const p = byId(id);
+      if (!p) return;
+      size = size || p.sizes[0];
+      const c = getCart();
+      const f = c.find((x) => x.id === id && x.size === size);
+      if (f) f.qty++; else c.push({ id, size, qty: 1 });
+      setCart(c);
+      const n = $('#bagCount');
+      n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+      if (!quiet) open('bag');
+    },
+    open() { renderBag(); open('bag'); }
+  };
 
-  function setCart(cart) {
-    localStorage.setItem('fm_cart', JSON.stringify(cart));
-    renderCart();
-    // broadcast for products page / badges etc
-    window.dispatchEvent(new Event('fm:cart-changed'));
-  }
-
-  function cartCount(cart) {
-    return cart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-  }
-
-  function calcSubtotal(cart) {
-    return cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
-  }
-
-  function openCart() {
-    if (!cartBackdrop || !cartDrawer) return;
-
-    renderCart();
-    lockScroll(true);
-    cartBackdrop.classList.remove('hidden');
-
-    // IMPORTANT: remove tailwind translate class
-    cartDrawer.classList.remove('translate-x-full');
-    cartDrawer.classList.add('drawer-open');
-    cartDrawer.style.transform = 'translateX(0)';
-  }
-
-  function closeCart() {
-    if (!cartBackdrop || !cartDrawer) return;
-
-    lockScroll(false);
-    cartBackdrop.classList.add('hidden');
-
-    cartDrawer.classList.remove('drawer-open');
-    cartDrawer.classList.add('translate-x-full');
-    cartDrawer.style.transform = 'translateX(100%)';
-  }
-
-  btnCart?.addEventListener('click', () => {
-    // close profile if open
-    profileMenu?.classList.add('hidden');
-    // close search if open
-    closeSearch();
-    openCart();
-  });
-
-  btnCartClose?.addEventListener('click', closeCart);
-  cartBackdrop?.addEventListener('click', closeCart);
-
-  // ESC to close overlays (cart, mobile menu, search, profile)
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    closeCart();
-    closeMobileMenu();
-    closeSearch();
-    profileMenu?.classList.add('hidden');
-  });
-
-  function updateBadge() {
-    const cart = getCart();
-    const count = cartCount(cart);
-    if (!cartBadge) return;
-
-    if (count > 0) {
-      cartBadge.textContent = String(count);
-      cartBadge.classList.remove('hidden');
-    } else {
-      cartBadge.classList.add('hidden');
-    }
-  }
-
-  function changeQty(productId, delta) {
-    const cart = getCart();
-    const item = cart.find(x => x.id === productId);
-    if (!item) return;
-
-    item.qty = (Number(item.qty) || 1) + delta;
-    const next = item.qty <= 0 ? cart.filter(x => x.id !== productId) : cart;
-    setCart(next);
-  }
-
-  function renderCart() {
-    const cart = getCart();
-
-    if (cart.length === 0) {
-      cartEmpty?.classList.remove('hidden');
-      cartItemsEl?.classList.add('hidden');
-    } else {
-      cartEmpty?.classList.add('hidden');
-      cartItemsEl?.classList.remove('hidden');
-    }
-
-    if (cartItemsEl) {
-      cartItemsEl.innerHTML = cart.map(item => `
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/30 p-3 flex gap-3">
-          <img src="${item.img || 'fashion/f1.jpg'}" alt="${item.title || 'Product'}" class="h-20 w-20 rounded-2xl object-cover" />
-          <div class="flex-1">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <p class="font-semibold">${item.title || 'Product'}</p>
-                <p class="text-xs opacity-70 mt-1">${formatMoney(item.price)} • Qty ${item.qty}</p>
-              </div>
-              <button data-remove="${item.id}" class="p-2 rounded-xl hover:bg-white dark:hover:bg-slate-950" aria-label="Remove">
-                <i class='bx bx-trash text-xl'></i>
-              </button>
-            </div>
-
-            <div class="mt-3 flex items-center justify-between">
-              <div class="inline-flex items-center rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                <button data-dec="${item.id}" class="px-3 py-2 hover:bg-white dark:hover:bg-slate-950">-</button>
-                <span class="px-4 py-2 text-sm font-semibold">${item.qty}</span>
-                <button data-inc="${item.id}" class="px-3 py-2 hover:bg-white dark:hover:bg-slate-950">+</button>
-              </div>
-              <p class="font-semibold">${formatMoney((Number(item.price) || 0) * (Number(item.qty) || 0))}</p>
-            </div>
+  function renderBag() {
+    const c = getCart();
+    const sub = subtotal(c);
+    const ship = sub >= FREE ? 0 : SHIP;
+    $('#bagCount').textContent = c.reduce((s, x) => s + x.qty, 0) || '';
+    $('#bagItems').innerHTML = c.length ? c.map((x, i) => {
+      const p = byId(x.id);
+      return `<div class="flex gap-4 py-4 border-b rule">
+        <a href="product.html?id=${p.id}" class="tile w-24 shrink-0" style="--tone:${p.tone};background:${p.tone}" aria-label="${esc(p.title)}"><img src="${p.img}" alt=""></a>
+        <div class="flex-1 min-w-0 flex flex-col">
+          <div class="flex justify-between gap-3"><p class="font-semibold leading-snug">${esc(p.title)}</p><p class="font-medium">${money(p.price * x.qty)}</p></div>
+          <p class="soft text-sm">${esc(x.size)}</p>
+          <div class="mt-auto flex items-center justify-between">
+            <div class="flex items-center -ml-3"><button class="icobtn" data-q="${i},-1" aria-label="One fewer ${esc(p.title)}">&minus;</button><span>${x.qty}</span><button class="icobtn" data-q="${i},1" aria-label="One more ${esc(p.title)}">+</button></div>
+            <button class="lnk text-sm" data-q="${i},-999" aria-label="Remove ${esc(p.title)}">Remove</button>
           </div>
         </div>
-      `).join('');
-
-      cartItemsEl.querySelectorAll('[data-remove]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-remove');
-          setCart(getCart().filter(x => x.id !== id));
-        });
-      });
-
-      cartItemsEl.querySelectorAll('[data-dec]').forEach(btn => {
-        btn.addEventListener('click', () => changeQty(btn.getAttribute('data-dec'), -1));
-      });
-
-      cartItemsEl.querySelectorAll('[data-inc]').forEach(btn => {
-        btn.addEventListener('click', () => changeQty(btn.getAttribute('data-inc'), 1));
-      });
-    }
-
-    if (cartSubtotalEl) cartSubtotalEl.textContent = formatMoney(calcSubtotal(cart));
-    updateBadge();
+      </div>`;
+    }).join('') : `<div class="py-10"><p class="h-md">Nothing in here yet.</p><p class="soft mt-2">Start with a tee. Everyone needs a tee.</p><a class="btn mt-6" href="products.html">Go to the shop</a></div>`;
+    $('#bagFoot').hidden = !c.length;
+    $('#bagFoot').innerHTML = `
+      ${ship ? `<p class="mb-3">${money(FREE - sub)} more for free delivery.</p>` : ''}
+      <div class="flex justify-between soft"><span>Delivery</span><span>${ship ? money(ship) : 'Free'}</span></div>
+      <div class="flex justify-between font-semibold text-lg mt-1"><span>Total</span><span>${money(sub + ship)}</span></div>
+      <button class="btn w-full mt-4" id="checkout">${AUTH.isLoggedIn() ? 'Place demo order' : 'Log in to check out'}</button>`;
   }
-
-  // Public helper for products page:
-  // window.FM_CART.add({id,title,price,img})
-  window.FM_CART = {
-    add(product) {
-      if (!product || !product.id) return;
-      const cart = getCart();
-      const exists = cart.find(x => x.id === product.id);
-      if (exists) exists.qty = (Number(exists.qty) || 1) + 1;
-      else cart.push({ ...product, qty: 1 });
-      setCart(cart);
-    },
-    open: openCart,
-    close: closeCart,
-    get: getCart,
-    set: setCart
-  };
-
-  // Checkout: REQUIRE LOGIN first
-  btnCheckout?.addEventListener('click', () => {
-    const cart = getCart();
-    if (cart.length === 0) return alert('Your cart is empty.');
-
-    if (!AUTH.isLoggedIn()) {
-      AUTH.require(window.location.pathname.split('/').pop() || 'index.html');
+  $('#bag').addEventListener('click', (e) => {
+    const q = e.target.closest('[data-q]');
+    if (q) {
+      const [i, d] = q.dataset.q.split(',').map(Number);
+      const c = getCart();
+      if (c[i]) { c[i].qty += d; setCart(c.filter((x) => x.qty > 0)); ($(`[data-q="${q.dataset.q}"]`) || $('#bag [data-close]')).focus(); }
       return;
     }
-
+    if (!e.target.closest('#checkout')) return;
+    if (!AUTH.isLoggedIn()) {
+      location.href = 'auth.html?redirect=' + encodeURIComponent((location.pathname.split('/').pop() || 'index.html') + location.search);
+      return;
+    }
+    const c = getCart();
+    const sub = subtotal(c);
+    const id = 'FM-' + (1000 + Math.floor(Math.random() * 9000));
+    AUTH.saveOrders([{ id, date: Date.now(), items: c, total: sub + (sub >= FREE ? 0 : SHIP), status: 'Placed' }, ...AUTH.orders()]);
     setCart([]);
-    closeCart();
-    alert('Thank you for your purchase :) (Demo checkout)');
+    $('#bag').close();
+    dispatchEvent(new Event('fm:orders'));
+    toast(`Demo order ${id} placed. See it in your account.`);
+  });
+  renderBag();
+
+  const validEmail = (v) => /^\S+@\S+\.\S+$/.test(v.trim());
+  $('#newsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const i = $('#newsEmail');
+    const ok = validEmail(i.value);
+    i.setAttribute('aria-invalid', !ok);
+    $('#newsErr').textContent = ok ? '' : 'Enter an email like you@example.com.';
+    if (ok) { i.value = ''; toast('Thanks. This is a demo, so no emails will be sent.'); }
   });
 
-  // init cart ui
-  renderCart();
-
-  // ---------------------------
-  // Newsletter demo
-  // ---------------------------
-  const btnNewsletter = $('btnNewsletter');
-  btnNewsletter?.addEventListener('click', () => {
-    const input = $('newsletterEmail');
-    const email = (input?.value || '').trim();
-    if (!email) return alert('Please enter your email.');
-    alert('Subscribed (demo) ✅');
-    if (input) input.value = '';
-  });
+  window.FM = { $, $$, all, byId, esc, money, card, reveal, toast, open, find, still, store, icon, validEmail };
+  // Page scripts render first, then everything marked data-r is observed
+  addEventListener('DOMContentLoaded', () => reveal());
 })();

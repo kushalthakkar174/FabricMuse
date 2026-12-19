@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Piece | FabricMuse</title>
+    <meta name="description" content="A closer look at a FabricMuse piece." />
+    <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/fonts/cabinet-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="output.css" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body>
+    <script src="assets/js/layout.js"></script>
+    <main id="main">
+      <div id="product">
+        <div class="grid lg:grid-cols-12">
+          <div class="lg:col-span-7 relative overflow-hidden h-[68svh] lg:h-[calc(100svh-var(--head-h))] lg:sticky lg:top-0" id="pStage"><img id="pImg" src="" alt="" class="absolute inset-[8%] w-[84%] h-[84%] object-contain" style="view-transition-name:garment;filter:drop-shadow(0 30px 30px rgb(10 12 10 / .26))" /></div>
+          <div class="lg:col-span-5 gut py-10 lg:py-14 flex flex-col justify-center">
+            <a class="lnk self-start" id="pCat" href="products.html"></a>
+            <h1 class="h-lg mt-4" id="pName"></h1>
+            <p class="text-xl font-medium mt-4" id="pPrice"></p>
+            <p class="text-lg mt-6 max-w-md" id="pBlurb"></p>
+            <div class="flex justify-between items-baseline mt-9 mb-3"><h2 class="font-semibold">Size</h2><a class="lnk" id="pGuide" href="services.html#sizes">Size guide</a></div>
+            <div class="flex flex-wrap gap-2" id="pSizes" role="group" aria-label="Size"></div>
+            <p class="err mt-2" id="pErr" role="alert"></p>
+            <button class="btn w-full mt-2" id="pAdd">Add to bag</button>
+            <div class="mt-10 border-b rule">
+              <details open class="border-t rule"><summary>Cloth<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p class="soft pb-5" id="pCloth"></p></details>
+              <details class="border-t rule"><summary>Delivery<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p class="soft pb-5">Free over &#8377;999, otherwise &#8377;79. Two to five working days across India.</p></details>
+              <details class="border-t rule"><summary>Returns<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p class="soft pb-5">Seven days, unworn, with the tags on. Start it from the Help page.</p></details>
+            </div>
+          </div>
+        </div>
+        <section class="sec gut"><h2 class="h-lg mb-8" data-r>Goes with</h2><div class="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-10 sm:gap-x-4" id="pWith"></div></section>
+      </div>
+      <div id="missing" class="gut sec" hidden><h1 class="h-lg">We can't find that piece.</h1><a class="btn mt-8" href="products.html">Back to the shop</a></div>
+    </main>
+    <script src="assets/data/products.js"></script>
+    <script src="assets/vendor/lenis.min.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/product.js"></script>
+  </body>
+</html>

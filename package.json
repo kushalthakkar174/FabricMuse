@@ -1,10 +1,10 @@
 {
   "name": "fabricmuse",
   "version": "1.0.0",
-  "description": "A modern, responsive e-commerce frontend with cart functionality, filtering, and clean UI design.",
-  "main": "index.js",
+  "description": "FabricMuse, a clothes-first fashion store front end in HTML, Tailwind CSS and vanilla JavaScript.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tailwindcss -i input.css -o output.css --minify",
+    "dev": "tailwindcss -i input.css -o output.css --watch"
   },
   "keywords": [],
   "author": "",

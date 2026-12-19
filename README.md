@@ -1,102 +1,46 @@
-# 🛍️ FabricMuse – E-Commerce Frontend
+# FabricMuse
 
-A modern, responsive e-commerce frontend with cart functionality, filtering, and clean UI design.
+A fashion store front end where the clothes are the whole show: no models, no poses, just garments on colour.
 
----
+Live: https://kushalthakkar174.github.io/FabricMuse/
 
-## 🚀 Project Overview
+![FabricMuse home page](./assets/responsive-img-ui/home-v2.webp)
 
-**FabricMuse** is a modern, responsive e-commerce frontend designed to simulate a real-world online shopping experience. The project focuses on delivering a clean and intuitive user interface, smooth navigation, and practical shopping interactions using core web technologies.
+## What it does
 
-Built with a strong emphasis on fundamentals, FabricMuse leverages **HTML, CSS, Bootstrap, and JavaScript** to implement dynamic features such as product filtering, cart management, and interactive UI behavior. It serves as a scalable base that can be extended into a full-stack application with backend integration in the future.
+- Home page with a colour-changing hero, an outfit builder, a category index and a cloth guide
+- Shop with category, size, colour, style and price filters, all kept in the URL
+- Product pages with sizes, zoom and matching pieces
+- Bag, search, account, demo orders and returns, saved in the browser
+- Light and dark themes, phone to desktop, reduced-motion support
 
----
+This is a demo: no payments, no emails and no server.
 
-## ✨ Features
+## Stack
 
-FabricMuse provides a complete browsing experience through multiple pages, including Home, Products, About, Services, Contact, and Authentication interfaces. Each page is designed with consistency and usability in mind, ensuring a seamless experience across devices.
+HTML, Tailwind CSS and vanilla JavaScript. [Lenis](https://github.com/darkroomengineering/lenis) handles smooth scrolling.
 
-Users can explore products through a responsive grid layout enhanced with category filtering, price filtering, and search functionality, making product discovery simple and efficient.
+## Run it
 
-The shopping cart system allows users to add items, remove them, adjust quantities, and view dynamically updated totals. Cart data is managed within the browser to maintain continuity even after refreshing the page.
+Open `index.html` in a browser. To change styles:
 
-The interface is fully responsive and optimized for mobile, tablet, and desktop devices. Additional enhancements such as dark mode, smooth transitions, and a mobile-friendly navigation system contribute to a polished and modern user experience.
-
----
-
-## 🛠️ Tech Stack
-
-* HTML5
-* CSS3
-* Bootstrap
-* JavaScript (Vanilla JS)
-
----
-
-## 📂 Project Structure
-
-The project follows a clean and organized structure, separating pages, styles, scripts, and assets to ensure maintainability and scalability.
-
----
-
-## ⚙️ Installation & Setup
-
-Follow these steps to run the project locally:
-
-### 1. Clone the Repository
-
-```bash id="r9f2x1"
-git clone https://github.com/kushalthakkar174/FabricMuse.git
+```bash
+npm install
+npm run dev     # rebuilds output.css while you edit
+npm run build   # final minified output.css
 ```
 
-### 2. Navigate to Project Folder
+## Where things are
 
-```bash id="k8m4pz"
-cd FabricMuse
-```
+| Path | What |
+|---|---|
+| `assets/data/products.js` | Every product: name, price, sizes, text and backdrop colour |
+| `assets/js/layout.js` | Header, footer, menu, bag and search, shared by all pages |
+| `assets/js/app.js` | Bag, search, theme, account and product cards |
+| `assets/css/style.css` | Fonts, colours and custom components |
+| `assets/brand/` | Logo, wordmark and favicon as SVG |
+| `assets/products/` | Product photos, with credits in `CREDITS.md` |
 
-### 3. Run the Project
+## Author
 
-Open the `index.html` file in your browser.
-
-### 4. (Optional) Use Live Server
-
-For a smoother development experience, you can use a live server extension in your code editor.
-
----
-
-## 🌍 Live Demo
-
-👉 https://kushalthakkar174.github.io/FabricMuse/
-
----
-
-## 📱 Responsive Design
-
-A unified shopping experience across all devices — from large desktop screens to compact mobile views.
-
-![FabricMuse Responsive UI](./assets/responsive-img-ui/home-ui-img.png)
-
----
-
-## 📌 Project Status
-
-FabricMuse is currently a complete frontend implementation with all core interface components and interactive features fully functional. Backend integration and advanced features are planned for future development.
-
----
-
-## 🔮 Future Scope
-
-The project is designed to evolve into a full-stack application. Future improvements may include backend integration, user authentication, payment gateway implementation, and an administrative dashboard for managing products and orders.
-
----
-
-## 🔐 Usage
-
-This project is intended for educational and portfolio purposes. Reuse of the project should involve meaningful modifications and improvements.
-
----
-
-## 👨‍💻 Author
-
-**Kushal Thakkar**
+Kushal Thakkar
