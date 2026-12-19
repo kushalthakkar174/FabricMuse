@@ -11,8 +11,10 @@
   const stage = $('#heroStage');
   let at = -1, timer, playing = !still;
 
-  slides.forEach((s) => { new Image().src = s.img; });
-  $('#heroThumbs').innerHTML = slides.map((s, i) => `<button class="thumb" data-i="${i}" aria-label="Show ${s.title}"><img src="${s.img}" alt=""></button>`).join('');
+  // Full photos load one ahead (or when a thumbnail is pointed at), never all five at once
+  const warm = (i) => { new Image().src = slides[(i + slides.length) % slides.length].img; };
+  const loaded = new Promise((ok) => (document.readyState === 'complete' ? ok() : addEventListener('load', ok, { once: true })));
+  $('#heroThumbs').innerHTML = slides.map((s, i) => `<button class="thumb" data-i="${i}" aria-label="Show ${s.title}"><img src="${s.img.replace('products/', 'products/thumbs/')}" alt=""></button>`).join('');
 
   function fitWord() {
     // Measure the drawn width, then scale so the whole word always fits the screen
@@ -48,6 +50,7 @@
     $('#heroName').textContent = s.title;
     $('#heroPrice').textContent = money(s.price);
     $$('.thumb').forEach((t, i) => t.setAttribute('aria-current', i === n));
+    if (playing) loaded.then(() => warm(n + 1));
     queue();
   }
   function queue() {
@@ -63,6 +66,7 @@
     queue();
   }
   $('#heroThumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const i = +b.dataset.i; setPlaying(false); go(i, i > at ? 1 : -1); } });
+  ['pointerover', 'focusin'].forEach((ev) => $('#heroThumbs').addEventListener(ev, (e) => { const b = e.target.closest('[data-i]'); if (b) warm(+b.dataset.i); }));
   $('#heroPlay').addEventListener('click', () => setPlaying(!playing));
 
   // Swipe on touch, gentle tilt with a mouse
@@ -113,7 +117,7 @@
   ];
   $('#fitStage').innerHTML = rows.map((r, n) => `<div class="fit-row" style="height:${r.h}" role="group" aria-label="${r.key}">
     <button class="icobtn" data-fit="${n},-1" aria-label="Previous ${r.key.toLowerCase()} piece">${icon('left')}</button>
-    <div class="h-full min-h-0 py-1"><img class="h-full w-full" alt=""></div>
+    <div class="h-full min-h-0 py-1"><img class="h-full w-full" alt="" loading="lazy"></div>
     <button class="icobtn" data-fit="${n},1" aria-label="Next ${r.key.toLowerCase()} piece">${icon('right')}</button></div>`).join('');
   const picked = () => rows.map((r) => r.list[r.i]);
   function drawFit(n, d = 1) {

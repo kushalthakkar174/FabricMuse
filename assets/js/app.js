@@ -17,7 +17,10 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (n) => '\u20B9' + Number(n || 0).toLocaleString('en-IN');
 
+  // Hidden until the page script has filled the page, so it never shows early and jumps down
   document.body.insertAdjacentHTML('beforeend', footer);
+  const foot = document.body.lastElementChild;
+  foot.hidden = true;
 
   // Smooth scroll
   const lenis = !still && window.Lenis ? new window.Lenis({ autoRaf: true, lerp: 0.11, anchors: { offset: -80 } }) : null;
@@ -227,5 +230,5 @@
 
   window.FM = { $, $$, all, byId, esc, money, card, reveal, toast, open, find, still, store, icon, validEmail };
   // Page scripts render first, then everything marked data-r is observed
-  addEventListener('DOMContentLoaded', () => reveal());
+  addEventListener('DOMContentLoaded', () => { foot.hidden = false; reveal(); });
 })();

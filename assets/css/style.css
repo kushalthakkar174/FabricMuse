@@ -43,6 +43,7 @@ body { background: rgb(var(--paper)); color: rgb(var(--ink)); font-family: "Gene
 .btn:hover { background-size: 100% 100%; color: #131512; }
 .btn.ghost { background-color: transparent; color: inherit; border-color: currentColor; }
 .btn.ghost:hover { color: #131512; border-color: var(--mari); }
+.lnk.tap { position: relative; padding: .75rem .5rem; margin: -.75rem -.5rem; background-origin: content-box; background-clip: content-box; }
 .ico { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 :where(.icobtn) { display: inline-grid; }
 .icobtn { place-items: center; width: 2.75rem; height: 2.75rem; position: relative; }
@@ -128,7 +129,7 @@ dialog[open]::backdrop { background: rgb(10 12 10 / .5); }
 @media (max-width: 23rem) { .thumb { width: 2.5rem; height: 3.1rem; } .hero .btn { padding-inline: 1rem; } }
 
 /* Statement: words darken as you scroll */
-.motion .say span { opacity: .16; transition: opacity .35s; }
+.motion .say span { opacity: .55; transition: opacity .35s; }
 .motion .say span.on { opacity: 1; }
 
 /* Outfit builder */
